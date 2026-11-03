@@ -12,7 +12,7 @@ A rule used in the Edge Quantum 65 lab (Lannemezan, France) for every measuring 
 4. A failed check is **kept** in the history, never hidden, and can be appended to a log file. A crash or a NaN counts as a failed check.
 5. Until every check passes, `measure()` **refuses** to run.
 
-Dependency-free Python 3.9+, one file of about 350 lines.
+Dependency-free Python 3.10+, one file of about 350 lines.
 
 ## Example: the bug that looks right
 

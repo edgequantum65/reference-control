@@ -7,7 +7,7 @@ name = "reference-control"
 version = "0.2.0"
 description = "An instrument that refuses to measure until it has passed its reference cases."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 
