@@ -69,6 +69,10 @@ python example_peaks.py
 python check_readme.py   # the output above is the real output (run it with Python 3.13)
 ```
 
+## Drift watch: `recheck_every`
+
+The fingerprint catches a changed tool, not a tool that drifts while its code stays the same (a sensor, a file or a service it reads, the process environment). `Instrument(name, fn, recheck_every=N)` replays every reference case after each `N` measurements; if one fails, `measure()` raises `NotCalibrated` ("drift detected"), the failed report stays in `history`, and the instrument stays refused until the cause is fixed and `calibrate()` passes again. Default `0`: never replay. Between two replays a drift of up to `N - 1` measurements goes unseen: pick `N` from how much error you can accept.
+
 ## What the fingerprint covers, and what it does not
 
 The fingerprint is a **best effort against accidental changes**: an edited function, a changed setting, a re-run notebook cell, a check added after calibration. It is not a defence against deliberate cheating: anyone who edits the instrument's private attributes (`inst._calibrated`) can get around it.

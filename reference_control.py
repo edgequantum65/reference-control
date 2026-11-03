@@ -283,8 +283,12 @@ def _module(module: types.ModuleType, attr_names: frozenset, seen: dict) -> str:
 
 
 class Instrument:
-    def __init__(self, name: str, fn: Callable[[Any], float], log_path: Any = None):
+    def __init__(self, name: str, fn: Callable[[Any], float], log_path: Any = None, recheck_every: int = 0):
+        if recheck_every < 0:
+            raise ValueError("recheck_every must be 0 (never) or a positive number of measurements")
         self.name = name
+        self.recheck_every = recheck_every  # replay every check after this many measurements (drift watch)
+        self._since_check = 0
         self._fn = fn
         self.log_path = log_path  # if set, every report is appended to it as one JSON line
         self.checks: list[Check] = []
@@ -341,6 +345,7 @@ class Instrument:
             with open(self.log_path, "a", encoding="utf-8") as log:  # append-only, never rewritten
                 log.write(report.to_json() + "\n")
         self._calibrated = report.fingerprint if report.passed else None
+        self._since_check = 0
         return report
 
     def measure(self, inputs: Any) -> float:
@@ -350,4 +355,10 @@ class Instrument:
         if self._fingerprint(version) != self._calibrated:
             raise NotCalibrated(f"{self.name} v{version}: code, globals or checks changed since the last "
                                 "passing calibration; run calibrate() again")
+        if self.recheck_every and self._since_check >= self.recheck_every:
+            report = self.calibrate()  # drift watch: the reference cases are replayed, not trusted
+            if not report.passed:
+                raise NotCalibrated(f"{self.name}: drift detected after {self.recheck_every} measurements, "
+                                    "a reference case failed on re-check (see history[-1]); measurement refused")
+        self._since_check += 1
         return float(self._fn(inputs))

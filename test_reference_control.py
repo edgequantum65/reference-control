@@ -380,5 +380,53 @@ class ReferenceControlTests(unittest.TestCase):
         self.assertEqual(json.loads(report.to_json())["results"][0]["got"], "nan")
 
 
+
+class DriftWatchTests(unittest.TestCase):
+    def _drifting(self, every):
+        # the drift lives in the process environment, which the fingerprint does not cover
+        # (os is a library module, described by name and version only): only the replay can see it
+        box = os.environ
+        box.pop("EQ65_TEST_OFFSET", None)
+        inst = Instrument("drifting", lambda x: x + float(os.environ.get("EQ65_TEST_OFFSET", "0")),
+                          recheck_every=every)
+        inst.reference("one", 1.0, 1.0, 0.0).blank("zero", 0.0)
+        self.addCleanup(box.pop, "EQ65_TEST_OFFSET", None)
+        return inst, box
+
+    def test_recheck_passes_while_stable(self):
+        inst, box = self._drifting(3)
+        self.assertTrue(inst.calibrate().passed)
+        for _ in range(7):
+            self.assertEqual(inst.measure(2.0), 2.0)
+        self.assertEqual(len(inst.history), 3)  # initial + rechecks after 3 and 6 measurements
+
+    def test_drift_is_caught_at_the_recheck_not_before(self):
+        inst, box = self._drifting(3)
+        inst.calibrate()
+        for _ in range(3):
+            inst.measure(2.0)
+        box["EQ65_TEST_OFFSET"] = "0.5"  # the instrument drifts
+        with self.assertRaises(NotCalibrated) as ctx:
+            inst.measure(2.0)
+        self.assertIn("drift detected", str(ctx.exception))
+        self.assertFalse(inst.history[-1].passed)  # the failure is kept, not hidden
+        with self.assertRaises(NotCalibrated):  # and the instrument stays refused
+            inst.measure(2.0)
+
+    def test_recalibrate_after_fixing(self):
+        inst, box = self._drifting(2)
+        inst.calibrate()
+        inst.measure(1.0), inst.measure(1.0)
+        box["EQ65_TEST_OFFSET"] = "0.5"
+        with self.assertRaises(NotCalibrated):
+            inst.measure(1.0)
+        box["EQ65_TEST_OFFSET"] = "0.0"
+        self.assertTrue(inst.calibrate().passed)
+        self.assertEqual(inst.measure(1.0), 1.0)
+
+    def test_negative_recheck_rejected(self):
+        with self.assertRaises(ValueError):
+            Instrument("x", lambda x: x, recheck_every=-1)
+
 if __name__ == "__main__":
     unittest.main()
