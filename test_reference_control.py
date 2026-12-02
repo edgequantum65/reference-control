@@ -386,11 +386,11 @@ class DriftWatchTests(unittest.TestCase):
         # the drift lives in the process environment, which the fingerprint does not cover
         # (os is a library module, described by name and version only): only the replay can see it
         box = os.environ
-        box.pop("EQ65_TEST_OFFSET", None)
-        inst = Instrument("drifting", lambda x: x + float(os.environ.get("EQ65_TEST_OFFSET", "0")),
+        box.pop("REFCTRL_TEST_OFFSET", None)
+        inst = Instrument("drifting", lambda x: x + float(os.environ.get("REFCTRL_TEST_OFFSET", "0")),
                           recheck_every=every)
         inst.reference("one", 1.0, 1.0, 0.0).blank("zero", 0.0)
-        self.addCleanup(box.pop, "EQ65_TEST_OFFSET", None)
+        self.addCleanup(box.pop, "REFCTRL_TEST_OFFSET", None)
         return inst, box
 
     def test_recheck_passes_while_stable(self):
@@ -405,7 +405,7 @@ class DriftWatchTests(unittest.TestCase):
         inst.calibrate()
         for _ in range(3):
             inst.measure(2.0)
-        box["EQ65_TEST_OFFSET"] = "0.5"  # the instrument drifts
+        box["REFCTRL_TEST_OFFSET"] = "0.5"  # the instrument drifts
         with self.assertRaises(NotCalibrated) as ctx:
             inst.measure(2.0)
         self.assertIn("drift detected", str(ctx.exception))
@@ -417,10 +417,10 @@ class DriftWatchTests(unittest.TestCase):
         inst, box = self._drifting(2)
         inst.calibrate()
         inst.measure(1.0), inst.measure(1.0)
-        box["EQ65_TEST_OFFSET"] = "0.5"
+        box["REFCTRL_TEST_OFFSET"] = "0.5"
         with self.assertRaises(NotCalibrated):
             inst.measure(1.0)
-        box["EQ65_TEST_OFFSET"] = "0.0"
+        box["REFCTRL_TEST_OFFSET"] = "0.0"
         self.assertTrue(inst.calibrate().passed)
         self.assertEqual(inst.measure(1.0), 1.0)
 
